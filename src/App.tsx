@@ -188,7 +188,8 @@ export default function App() {
     targetAudio?: File,
     featuresOverride?: AudioFeatures | null,
     questionnaireOverride?: InspectionQuestionnaire,
-    hintOverride?: string
+    hintOverride?: string,
+    imageOverride?: File | null
   ) => {
     const fileToSend = targetAudio ?? audioFile;
     if (!fileToSend) {
@@ -204,8 +205,9 @@ export default function App() {
     try {
       const formData = new FormData();
       formData.append('audio', fileToSend);
-      if (imageFile) {
-        formData.append('image', imageFile);
+      const effectiveImage = imageOverride !== undefined ? imageOverride : imageFile;
+      if (effectiveImage) {
+        formData.append('image', effectiveImage);
       }
 
       const effectiveHint = hintOverride ?? contextHint.trim();
@@ -348,6 +350,23 @@ export default function App() {
     });
   };
 
+  const loadSamplePhoto = async (path: string, filename: string): Promise<File | null> => {
+    try {
+      const res = await fetch(path);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+      setImageFile(file);
+      setImageUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(file);
+      });
+      return file;
+    } catch {
+      return null;
+    }
+  };
+
   const handleRunDemoSample = async (kind: 'belt' | 'bearing') => {
     if (isRecording) stopRecording();
     const sampleFile =
@@ -378,8 +397,18 @@ export default function App() {
       setContextHint(nextHint);
     }
 
-    const extracted = await loadAudioFile(sampleFile);
-    await runDiagnosis(sampleFile, extracted, presetQuestionnaire, nextHint);
+    const photoPath =
+      kind === 'belt'
+        ? '/samples/sample-belt-pulley.jpg'
+        : '/samples/sample-ac-bearing.jpg';
+    const photoName =
+      kind === 'belt' ? 'sample-belt-pulley.jpg' : 'sample-ac-bearing.jpg';
+
+    const [extracted, sampleImage] = await Promise.all([
+      loadAudioFile(sampleFile),
+      loadSamplePhoto(photoPath, photoName),
+    ]);
+    await runDiagnosis(sampleFile, extracted, presetQuestionnaire, nextHint, sampleImage);
   };
 
   const handleDownloadBrief = () => {
@@ -675,20 +704,42 @@ export default function App() {
               type="button"
               onClick={() => handleRunDemoSample('belt')}
               disabled={isAnalyzing}
-              className="flex items-center justify-center gap-2 rounded-xl border border-[#2F323A] bg-[#050506]/80 px-4 py-3.5 text-sm font-semibold whitespace-nowrap text-[#E9E1D3] transition hover:border-[#B08D57]/60 hover:bg-[#2F323A]/50 disabled:opacity-50 cursor-pointer"
+              className="group flex items-center gap-3 rounded-xl border border-[#2F323A] bg-[#050506]/80 px-3 py-2.5 text-left text-sm font-semibold text-[#E9E1D3] transition hover:border-[#B08D57]/60 hover:bg-[#2F323A]/50 disabled:opacity-50 cursor-pointer"
             >
-              <Volume2 className="h-4 w-4 text-[#B08D57] shrink-0" />
-              <span>Sample 1: Belt Squeal</span>
+              <img
+                src="/samples/sample-belt-pulley.jpg"
+                alt="Serpentine belt and pulleys on an engine"
+                loading="lazy"
+                className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-[#2F323A]"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B08D57]">
+                  Sample 1
+                </span>
+                <span className="truncate">Belt Squeal</span>
+              </span>
+              <Volume2 className="ml-auto h-4 w-4 shrink-0 text-[#B08D57] transition group-hover:scale-110" />
             </button>
 
             <button
               type="button"
               onClick={() => handleRunDemoSample('bearing')}
               disabled={isAnalyzing}
-              className="flex items-center justify-center gap-2 rounded-xl border border-[#2F323A] bg-[#050506]/80 px-4 py-3.5 text-sm font-semibold whitespace-nowrap text-[#E9E1D3] transition hover:border-[#B08D57]/60 hover:bg-[#2F323A]/50 disabled:opacity-50 cursor-pointer"
+              className="group flex items-center gap-3 rounded-xl border border-[#2F323A] bg-[#050506]/80 px-3 py-2.5 text-left text-sm font-semibold text-[#E9E1D3] transition hover:border-[#B08D57]/60 hover:bg-[#2F323A]/50 disabled:opacity-50 cursor-pointer"
             >
-              <Volume2 className="h-4 w-4 text-[#B08D57] shrink-0" />
-              <span>Sample 2: Bearing Grind</span>
+              <img
+                src="/samples/sample-ac-bearing.jpg"
+                alt="Air conditioner outdoor unit with fan and compressor"
+                loading="lazy"
+                className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-[#2F323A]"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B08D57]">
+                  Sample 2
+                </span>
+                <span className="truncate">Bearing Grind</span>
+              </span>
+              <Volume2 className="ml-auto h-4 w-4 shrink-0 text-[#B08D57] transition group-hover:scale-110" />
             </button>
           </div>
 
