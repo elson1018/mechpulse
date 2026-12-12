@@ -337,7 +337,7 @@ function buildEvidencePrompt(input: DiagnoseInput): string {
 export async function analyzeMechanicalAudio(
   input: DiagnoseInput,
   apiKey: string,
-  model = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+  model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 ): Promise<DiagnosisResult> {
   // Fast deterministic guardrail if client signal analysis detected silence or < 0.6s clip
   if (
